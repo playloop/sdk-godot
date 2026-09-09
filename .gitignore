@@ -1,0 +1,20 @@
+# Godot cache + import artifacts
+.godot/
+.import/
+*.import
+
+# Build / export artifacts
+build/
+dist/
+*.zip
+*.tar.gz
+
+# Editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Machine-local denylist for the .githooks content gate (never commit).
+.githooks/denylist.local

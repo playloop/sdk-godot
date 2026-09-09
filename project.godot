@@ -1,0 +1,28 @@
+; Engine configuration file.
+; This file is part of the Playloop Godot SDK repository so the repo can be
+; opened directly in Godot 4 for development + test runs. End users do not
+; need to ship this file in their own projects.
+
+config_version=5
+
+[application]
+
+config/name="Playloop SDK (dev)"
+config/description="Development project for the Playloop Godot SDK. Open Tests panel or run tests/runner.gd headless."
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[debug]
+
+gdscript/warnings/unsafe_method_access=0
+gdscript/warnings/unsafe_property_access=0
+gdscript/warnings/return_value_discarded=0
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/playloop/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
