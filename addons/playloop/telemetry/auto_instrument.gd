@@ -44,6 +44,15 @@ var _scene_baseline_set: bool = false
 var _last_mouse_position: Vector2 = Vector2.ZERO
 var _has_mouse_baseline: bool = false
 
+# Focus seams. Godot sends focus notifications only on transitions, so the
+# starting state is read once in _ready (a game launched in the background
+# gets no initial focus-out). On Web, Godot does not implement
+# NOTIFICATION_APPLICATION_FOCUS_*: canvas focus arrives as window focus
+# (NOTIFICATION_WM_WINDOW_FOCUS_*), so that path is used there instead.
+# Tests set _focus_probe and _is_web to drive both without a real window.
+var _focus_probe: Callable = Callable()
+var _is_web: bool = OS.has_feature("web")
+
 
 # `track` is the telemetry sink: Callable(name: String, data: Variant).
 # `options` keys (all bool unless noted):
@@ -72,6 +81,8 @@ func _init(track: Callable, options: Dictionary = {}) -> void:
 
 
 func _ready() -> void:
+    var focused_now: bool = bool(_focus_probe.call()) if _focus_probe.is_valid() else _window_is_focused()
+    _engine.set_focused(focused_now)
     _engine.reset_idle(_now_sec())
     # Seed the scene baseline so the first real scene change fires once.
     _last_scene_name = _current_scene_name()
@@ -84,10 +95,34 @@ func _ready() -> void:
 func _notification(what: int) -> void:
     if _engine == null:
         return
+    var focused := focus_from_notification(what, _is_web)
+    if focused != -1:
+        _engine.set_focused(focused == 1)
+
+
+# Map a Godot notification to a focus change: 1 focused, 0 unfocused, -1 not
+# a focus notification on this platform. Desktop and mobile use application
+# focus; Web uses window (canvas) focus, the only path its backend sends.
+static func focus_from_notification(what: int, is_web: bool) -> int:
+    if is_web:
+        if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+            return 0
+        if what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+            return 1
+        return -1
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-        _engine.set_focused(false)
-    elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-        _engine.set_focused(true)
+        return 0
+    if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+        return 1
+    return -1
+
+
+# The window's focus right now. A headless run (CI, a dedicated server) has no
+# window to ask, so it counts as focused and sampling behaves as before.
+static func _window_is_focused() -> bool:
+    if DisplayServer.get_name() == "headless":
+        return true
+    return DisplayServer.window_is_focused()
 
 
 func _process(delta: float) -> void:
