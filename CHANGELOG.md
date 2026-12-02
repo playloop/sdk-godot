@@ -12,6 +12,12 @@
   real progress events out of long sessions. Sampling pauses on focus loss
   and the rolling window restarts on refocus, so a drop needs fresh focused
   frames before it can fire.
+- A game launched in the background now starts with `fps_drop` sampling
+  paused. Godot only sends focus notifications on transitions, so the SDK
+  reads the window's focus once when it starts instead of assuming focus.
+- Web exports pause `fps_drop` sampling when the canvas loses focus. Godot's
+  Web backend reports canvas focus as window focus, not application focus,
+  so the earlier fix never paused on Web.
 
 ## 0.5.0 Git distribution
 

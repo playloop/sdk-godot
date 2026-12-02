@@ -177,3 +177,53 @@ func test_auto_instrument_node_pauses_fps_on_focus_out() -> void:
         assert_true(inst._engine.is_focused(), "focus in resumes fps sampling")
     client.close()
     node.queue_free()
+
+
+const AutoInstrumentScript = preload("res://addons/playloop/telemetry/auto_instrument.gd")
+
+
+func _spawn_instrument(focused_at_start: bool, is_web: bool = false) -> Node:
+    var inst = AutoInstrumentScript.new(func(_n, _d): pass, { "fps": true })
+    inst._focus_probe = func() -> bool: return focused_at_start
+    inst._is_web = is_web
+    Engine.get_main_loop().root.add_child(inst)
+    return inst
+
+
+func test_auto_instrument_reads_initial_focus_on_ready() -> void:
+    # Godot only notifies on transitions: a game launched in the background
+    # never gets a focus-out, so the starting state must be read.
+    var inst := _spawn_instrument(false)
+    assert_false(inst._engine.is_focused(), "an unfocused start pauses fps sampling")
+    var fired := false
+    for i in 200:
+        if inst._engine.record_frame(1.0 / 15.0, float(i) / 15.0).get("fire", false):
+            fired = true
+    assert_false(fired, "background frames before any focus-in never fire fps_drop")
+    inst.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    assert_true(inst._engine.is_focused(), "the first focus-in starts sampling")
+    inst.queue_free()
+    var inst2 := _spawn_instrument(true)
+    assert_true(inst2._engine.is_focused(), "a focused start samples as before")
+    inst2.queue_free()
+
+
+func test_auto_instrument_web_follows_window_focus() -> void:
+    # Godot's Web backend sends canvas focus as window focus, never as
+    # application focus.
+    var inst := _spawn_instrument(true, true)
+    inst.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    assert_false(inst._engine.is_focused(), "web: canvas focus-out pauses sampling")
+    inst.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+    assert_true(inst._engine.is_focused(), "web: canvas focus-in resumes sampling")
+    inst.queue_free()
+
+
+func test_focus_from_notification_per_platform() -> void:
+    var f := AutoInstrumentScript.focus_from_notification
+    assert_eq(f.call(Node.NOTIFICATION_APPLICATION_FOCUS_OUT, false), 0, "desktop: app focus-out")
+    assert_eq(f.call(Node.NOTIFICATION_APPLICATION_FOCUS_IN, false), 1, "desktop: app focus-in")
+    assert_eq(f.call(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, false), -1, "desktop ignores window focus (game sub-windows)")
+    assert_eq(f.call(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, true), 0, "web: window focus-out")
+    assert_eq(f.call(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN, true), 1, "web: window focus-in")
+    assert_eq(f.call(Node.NOTIFICATION_PROCESS, true), -1, "anything else is not focus")
