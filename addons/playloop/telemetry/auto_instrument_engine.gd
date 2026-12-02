@@ -29,6 +29,10 @@ var fps_drop_threshold: float = 30.0
 var _fps_deltas: Array[float] = []
 var _fps_times: Array[float] = []
 var _last_fps_drop_at_sec: float = -INF
+# Window focus. While the OS window is unfocused the game is often throttled
+# on purpose (a background frame cap, or the OS slowing an occluded window),
+# so a low frame rate there is not stutter the player sees. Sampling pauses.
+var _focused: bool = true
 
 # memory cooldown
 var _last_memory_event_at_sec: float = -INF
@@ -68,6 +72,8 @@ func try_record_memory_event(now_sec: float) -> bool:
 func record_frame(delta_sec: float, now_sec: float) -> Dictionary:
     if delta_sec <= 0.0 or is_nan(delta_sec) or is_inf(delta_sec):
         return { "fire": false }
+    if not _focused:
+        return { "fire": false }
 
     _fps_deltas.append(delta_sec)
     _fps_times.append(now_sec)
@@ -104,6 +110,22 @@ func record_frame(delta_sec: float, now_sec: float) -> Dictionary:
         "lowFps": snappedf(low, 0.01),
         "windowSec": FPS_WINDOW_SEC,
     }
+
+
+# Tell the engine whether the OS window has focus. While unfocused,
+# record_frame() neither samples nor fires. On refocus the rolling window is
+# cleared, so a drop needs FPS_MIN_SAMPLES fresh focused frames before it can
+# fire and throttled background frames never leak into the median.
+func set_focused(focused: bool) -> void:
+    if focused and not _focused:
+        _fps_deltas.clear()
+        _fps_times.clear()
+    _focused = focused
+
+
+# Read-only diagnostic: does the engine believe the window has focus?
+func is_focused() -> bool:
+    return _focused
 
 
 # Run the idle state machine for one tick. Pass `input_this_frame` = true on

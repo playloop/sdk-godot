@@ -78,6 +78,18 @@ func _ready() -> void:
     _scene_baseline_set = true
 
 
+# Pause fps_drop sampling while the OS window is unfocused (see
+# PlayloopAutoInstrumentEngine.set_focused). Godot delivers these
+# notifications to every Node in the tree, this one included.
+func _notification(what: int) -> void:
+    if _engine == null:
+        return
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+        _engine.set_focused(false)
+    elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+        _engine.set_focused(true)
+
+
 func _process(delta: float) -> void:
     if not _track.is_valid():
         return

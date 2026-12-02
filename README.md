@@ -262,7 +262,7 @@ Errors that exhaust retries propagate the final response. The caller sees the la
 | `send_in_editor` | `bool` | `false` | When `false`, telemetry is suppressed in the editor / debug builds so local playtesting doesn't pollute real data. Set `true` to send anyway (pair with `environment: "dev"`). No effect in a release export. |
 | `auto_instrument_scenes` | `bool` | `true` | Auto-emit `scene_changed` `{from, to}`. |
 | `auto_instrument_idle` | `bool` | `true` | Auto-emit `idle_start` `{idleAfterSec}` / `idle_end` `{idleDurationSec}`. |
-| `auto_instrument_fps` | `bool` | `true` | Auto-emit `fps_drop` `{medianFps, lowFps, windowSec}`. |
+| `auto_instrument_fps` | `bool` | `true` | Auto-emit `fps_drop` `{medianFps, lowFps, windowSec}`. Paused while the window is unfocused. |
 | `auto_instrument_memory` | `bool` | `false` | Opt-in. Auto-emit `memory_pressure` `{totalMb, allocatedMb}`. |
 | `auto_instrument_idle_threshold_sec` | `float` | `0.0` | Seconds of no input before `idle_start`. `0` = platform default (30s desktop / 60s mobile). |
 | `auto_instrument_fps_drop_threshold` | `float` | `0.0` | Median FPS below which `fps_drop` fires. `0` = default (30). |

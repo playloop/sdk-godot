@@ -6,6 +6,7 @@ extends "res://tests/support/test_suite.gd"
 # AutoInstrumentEngineTests.
 
 const EngineScript = preload("res://addons/playloop/telemetry/auto_instrument_engine.gd")
+const FPS_FLOOR_MINUS_ONE := 29  # FPS_MIN_SAMPLES - 1
 
 
 # ─────────────────────────── fps_drop ───────────────────────────
@@ -71,6 +72,53 @@ func test_fps_ignores_bad_deltas() -> void:
     assert_false(e.record_frame(-0.5, 1.0).get("fire", false), "negative delta ignored")
     assert_false(e.record_frame(NAN, 1.0).get("fire", false), "NaN delta ignored")
     assert_false(e.record_frame(INF, 1.0).get("fire", false), "inf delta ignored")
+
+
+func test_fps_never_fires_while_unfocused() -> void:
+    # A background-throttled window (the real case: a game capped to 15 fps
+    # while unfocused) must not produce fps_drop at all.
+    var e = EngineScript.new(30.0, 30.0)
+    e.set_focused(false)
+    var t := 0.0
+    for i in range(600):
+        var d: Dictionary = e.record_frame(1.0 / 15.0, t)
+        assert_false(d.get("fire", false), "fps_drop must not fire while unfocused")
+        t += 1.0 / 15.0
+    assert_false(e.is_focused(), "engine must report unfocused")
+
+
+func test_fps_refocus_needs_fresh_samples() -> void:
+    # Slow frames recorded before focus loss must not count after refocus:
+    # the window is cleared, so the sample floor applies again.
+    var e = EngineScript.new(30.0, 30.0)
+    var t := 0.0
+    for i in range(25):
+        e.record_frame(0.1, t)
+        t += 0.1
+    e.set_focused(false)
+    e.set_focused(true)
+    var fired_early := false
+    for i in range(FPS_FLOOR_MINUS_ONE):
+        if e.record_frame(0.1, t).get("fire", false):
+            fired_early = true
+        t += 0.1
+    assert_false(fired_early, "refocus must restart the sample floor")
+    assert_true(e.record_frame(0.1, t).get("fire", false), "a real drop after refocus still fires")
+
+
+func test_fps_focus_loss_mid_drop_stops_fires() -> void:
+    var e = EngineScript.new(30.0, 30.0)
+    var t := 0.0
+    var fired_focused := 0
+    for i in range(100):
+        if e.record_frame(0.1, t).get("fire", false):
+            fired_focused += 1
+        t += 0.1
+    assert_true(fired_focused >= 1, "focused slow patch fires")
+    e.set_focused(false)
+    for i in range(300):
+        assert_false(e.record_frame(0.1, t).get("fire", false), "no fires after focus loss")
+        t += 0.1
 
 
 # ─────────────────────────── idle ───────────────────────────
