@@ -157,3 +157,23 @@ func test_auto_instrument_node_absent_when_all_disabled() -> void:
         "no auto-instrument node when every arm is off")
     client.close()
     node.queue_free()
+
+
+func test_auto_instrument_node_pauses_fps_on_focus_out() -> void:
+    # Drive the real Node through Godot's focus notifications and check the
+    # engine it owns follows them.
+    var node := _make_node()
+    var client := _configure(node, MockHandlerScript.returns_status(204), {
+        "send_in_editor": true,
+        "auto_instrument_fps": true,
+    })
+    var inst := node.get_node_or_null("PlayloopAutoInstrument")
+    assert_not_null(inst, "auto-instrument node must spawn")
+    if inst != null:
+        assert_true(inst._engine.is_focused(), "starts focused")
+        inst.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+        assert_false(inst._engine.is_focused(), "focus out pauses fps sampling")
+        inst.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+        assert_true(inst._engine.is_focused(), "focus in resumes fps sampling")
+    client.close()
+    node.queue_free()

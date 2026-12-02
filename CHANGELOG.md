@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `fps_drop` no longer fires while the game window is unfocused. Many games
+  cap their frame rate in the background on purpose, and the OS can slow an
+  unfocused window too, so a low frame rate there is not stutter a player
+  sees. Before this fix a game left open in the background sent one
+  `fps_drop` every 5 seconds for as long as it stayed open, which crowded
+  real progress events out of long sessions. Sampling pauses on focus loss
+  and the rolling window restarts on refocus, so a drop needs fresh focused
+  frames before it can fire.
+
 ## 0.5.0 Git distribution
 
 - Install from the public Git repository using the pinned v0.5.0 tag.
